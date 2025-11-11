@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Egg Hatch Time Simulator (Kiwi • Bald Eagle • Rhino • Peacock)</title>
+<style>
+  :root{
+    --bg: #0f1220;
+    --panel:#151935;
+    --accent:#8be9fd;
+    --accent-2:#bd93f9;
+    --text:#e6e6f0;
+    --muted:#a7a9be;
+    --good:#7ce38b;
+    --warn:#ffd166;
+    --bad:#ff6b6b;
+    --chip:#202750;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial;
+    line-height:1.35;
+  }
+  header{
+    padding:18px 20px; border-bottom:1px solid #1f2446;
+    display:flex; gap:12px; align-items:center; flex-wrap:wrap;
+    background: linear-gradient(180deg, #121533, #0f1220 60%);
+  }
+  h1{font-size:1.15rem; margin:0; letter-spacing:.2px;}
+  .badge{padding:4px 8px; border-radius:999px; background:var(--chip); color:var(--accent); font-weight:600; font-size:.8rem}
+  main{max-width:1100px; margin:0 auto; padding:18px}
+  .grid{display:grid; gap:16px}
+  @media(min-width:900px){ .grid{ grid-template-columns: 360px 1fr; } }
+
+  .card{
+    background:var(--panel); border:1px solid #1f2446; border-radius:14px; padding:14px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.25);
+  }
+  .card h2{font-size:1rem; margin:0 0 10px; color:var(--accent)}
+  .row{display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end}
+  label{display:block; font-size:.85rem; color:var(--muted); margin-bottom:6px}
+  input[type="number"], input[type="text"], input[type="range"]{
+    width:100%; background:#0f1430; color:var(--text); border:1px solid #263068;
+    border-radius:10px; padding:10px 11px; outline:none;
+  }
+  input[type="number"]:focus, input[type="text"]:focus{ border-color:var(--accent-2); box-shadow: 0 0 0 3px rgba(189,147,249,.15); }
+  .small{font-size:.8rem; color:var(--muted)}
+  .chips{display:flex; gap:8px; flex-wrap:wrap}
+  .chip{
+    background:var(--chip); border:1px solid #2a3167; color:var(--text);
+    padding:8px 10px; border-radius:12px; display:flex; align-items:center; gap:8px;
+  }
+  .chip input[type="number"]{width:84px}
+  .note{font-size:.8rem; color:var(--muted)}
+  .btn{
+    background:linear-gradient(180deg, #6f7dfb, #4e5ae8);
+    color:white; border:none; padding:12px 14px; border-radius:12px; font-weight:700; cursor:pointer;
+    box-shadow: 0 6px 16px rgba(79,90,232,.35);
+  }
+  .btn.secondary{
+    background:#223274; color:#ececff; border:1px solid #394aa3; box-shadow:none;
+  }
+  .btn:disabled{opacity:.65; cursor:not-allowed}
+  .cols{display:grid; gap:10px; grid-template-columns:repeat(3,1fr)}
+  table{width:100%; border-collapse:collapse; font-size:.9rem; margin-top:10px}
+  th, td{padding:8px 10px; border-bottom:1px dashed #2a2f57; text-align:left}
+  th{color:var(--muted); font-weight:600}
+  .statbox{display:grid; grid-template-columns:repeat(6,1fr); gap:10px; margin-top:10px}
+  .stat{background:#101635; border:1px solid #23306a; border-radius:12px; padding:10px}
+  .stat .k{color:var(--muted); font-size:.78rem}
+  .stat .v{font-weight:800; font-size:1.05rem}
+  .pill{display:inline-block; padding:4px 6px; border-radius:8px; background:#1b2248; color:var(--accent); font-size:.75rem}
+  .flex{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .hr{height:1px; background:#20264f; margin:14px 0}
+  details{background:#0e1433; border:1px solid #23306a; padding:10px 12px; border-radius:12px}
+  summary{cursor:pointer; color:var(--accent-2); font-weight:700}
+  code.inline{background:#0c122e; padding:2px 6px; border-radius:6px; border:1px solid #222a5b}
+  .right{ text-align:right }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Egg Hatch Time Simulator</h1>
+    <span class="badge">Kiwi • Bald Eagle • Rhino • Peacock</span>
+  </header>
+
+  <main class="grid">
+    <!-- Controls -->
+    <section class="card">
+      <h2>Setup</h2>
+      <div class="row">
+        <div style="flex:1 1 120px">
+          <label for="numEggs">Number of eggs (1–11)</label>
+          <input id="numEggs" type="number" min="1" max="11" value="6" />
+        </div>
+        <div style="flex:1 1 160px">
+          <label for="baseTime">Base hatch time (HH:MM:SS)</label>
+          <input id="baseTime" type="text" value="04:00:00" />
+          <div class="small">Applied to all eggs; edit per-egg below if needed.</div>
+        </div>
+      </div>
+
+      <div class="hr"></div>
+      <h2>Pets (max 8 equips total)</h2>
+      <div class="chips">
+        <div class="chip" title="Every 60s, reduce the egg with the highest remaining time by 25s">
+          🥝 <strong>Kiwi</strong>
+          <input id="kiwiCount" type="number" min="0" max="8" value="2" />
+        </div>
+        <div class="chip" title="Every 424s (7:04), all eggs advance 70.40s. 70.40% chance the advance is doubled to 140.80s (per event).">
+          🦅 <strong>Bald Eagle</strong>
+          <input id="eagleCount" type="number" min="0" max="8" value="3" />
+        </div>
+        <div class="chip" title="Every ~840s (14m), pick a random unhatched egg and halve its remaining time">
+          🦏 <strong>Rhino</strong>
+          <input id="rhinoCount" type="number" min="0" max="8" value="1" />
+        </div>
+        <div class="chip" title="Every ~600s (10m), advance other pets' cooldowns by ~60s (coverage % below)">
+          🦚 <strong>Peacock</strong>
+          <input id="peacockCount" type="number" min="0" max="8" value="1" />
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:6px">
+        <div style="flex:1 1 160px">
+          <label for="peacockCoverage">Peacock coverage (% of eligible pets)</label>
+          <input id="peacockCoverage" type="number" min="1" max="100" value="100" />
+          <div class="small">Affects that fraction of eligible pets each fan.</div>
+        </div>
+        <div style="flex:1 1 160px">
+          <label class="flex" style="gap:8px; margin-top:22px">
+            <input id="peacockAffectsPeacocks" type="checkbox" />
+            Peacock can affect Peacocks too
+          </label>
+        </div>
+      </div>
+
+      <div class="small" id="equipInfo" style="margin-top:6px"></div>
+
+      <div class="hr"></div>
+      <div class="row">
+        <div style="flex:1 1 160px">
+          <label for="runs">Monte-Carlo runs</label>
+          <input id="runs" type="number" min="1" max="5000" value="400" />
+        </div>
+        <div style="flex:1 1 160px">
+          <label for="seed">Random seed (optional)</label>
+          <input id="seed" type="text" placeholder="e.g., 12345" />
+        </div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label class="flex" style="gap:8px">
+          <input id="stagger" type="checkbox" checked />
+          Stagger pet timers across their cycle (more realistic)
+        </label>
+      </div>
+
+      <div class="hr"></div>
+      <div class="row">
+        <button id="applyBase" class="btn secondary" title="Apply the global HH:MM:SS time to all eggs below">Apply base time to eggs</button>
+        <button id="simulateBtn" class="btn">Run Simulation</button>
+      </div>
+      <div class="note" style="margin-top:8px">
+        Tip: Set a seed for reproducible results. Bald Eagle double-advance applied per event with probability <code class="inline">0.704</code>. Peacock coverage lets you approximate “nearby” pets.
+      </div>
+    </section>
+
+    <!-- Right: eggs table + results -->
+    <section class="card">
+      <h2>Eggs</h2>
+      <div id="eggTable"></div>
+
+      <div class="hr"></div>
+      <h2>Results</h2>
+      <div id="results">
+        <div class="note">Configure and click <strong>Run Simulation</strong> to see stats.</div>
+      </div>
+
+      <details style="margin-top:12px">
+        <summary>Show assumptions & math</summary>
+        <div class="note" style="margin-top:8px">
+          Event-driven simulation. Pet instances act on their own schedules:
+          <ul>
+            <li><b>Kiwi</b> (period <code class="inline">60s</code>): largest remaining egg − <code class="inline">25s</code>.</li>
+            <li><b>Bald Eagle</b> (period <code class="inline">424s</code>): all unhatched eggs − <code class="inline">70.40s</code>, doubled with p=<code class="inline">0.704</code>.</li>
+            <li><b>Rhino</b> (period <code class="inline">840s</code>): random unhatched egg → halve remaining time.</li>
+            <li><b>Peacock</b> (period <code class="inline">600s</code>): choose a fraction (<em>coverage %</em>) of other pets (and optionally peacocks) and reduce their next trigger times by <code class="inline">60s</code> (not earlier than “now”).</li>
+          </ul>
+          Between events, time elapses continuously and eggs count down. A run ends when the last egg reaches 0.
+        </div>
+      </details>
+    </section>
+  </main>
+
+<script>
+/* =============== Utilities =============== */
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+function hmsToSeconds(s){
+  if (typeof s === 'number') return s;
+  s = (s||'').trim();
+  if (!s) return 0;
+  if (/^\d+(\.\d+)?$/.test(s)) return parseFloat(s);
+  const parts = s.split(':').map(Number);
+  if (parts.some(x => Number.isNaN(x))) return 0;
+  if (parts.length === 3) return parts[0]*3600 + parts[1]*60 + parts[2];
+  if (parts.length === 2) return parts[0]*60 + parts[1];
+  return 0;
+}
+function secondsToHMS(sec){
+  sec = Math.max(0, Math.round(sec));
+  const h = Math.floor(sec/3600);
+  const m = Math.floor((sec%3600)/60);
+  const s = sec%60;
+  const pad = n => String(n).padStart(2,'0');
+  return `${pad(h)}:${pad(m)}:${pad(s)}`;
+}
+function fmt(sec){
+  return `${secondsToHMS(sec)} (${sec.toFixed(1)}s)`;
+}
+
+// Simple seedable RNG (Mulberry32)
+function mulberry32(a){
+  return function(){
+    let t = a += 0x6D2B79F5;
+    t = Math.imul(t ^ t >>> 15, t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  }
+}
+function strHash(s){
+  let h=2166136261>>>0;
+  for (let i=0;i<s.length;i++){
+    h ^= s.charCodeAt(i); h = Math.imul(h, 16777619);
+  }
+  return h>>>0;
+}
+
+/* =============== DOM Elements =============== */
+const numEggsEl   = document.getElementById('numEggs');
+const baseTimeEl  = document.getElementById('baseTime');
+const kiwiEl      = document.getElementById('kiwiCount');
+const eagleEl     = document.getElementById('eagleCount');
+const rhinoEl     = document.getElementById('rhinoCount');
+const peacockEl   = document.getElementById('peacockCount');
+const peacockCoverageEl = document.getElementById('peacockCoverage');
+const peacockAffectsPeacocksEl = document.getElementById('peacockAffectsPeacocks');
+
+const equipInfoEl = document.getElementById('equipInfo');
+const runsEl      = document.getElementById('runs');
+const seedEl      = document.getElementById('seed');
+const staggerEl   = document.getElementById('stagger');
+const applyBaseBtn= document.getElementById('applyBase');
+const simulateBtn = document.getElementById('simulateBtn');
+const eggTableDiv = document.getElementById('eggTable');
+const resultsDiv  = document.getElementById('results');
+
+/* =============== State & Table =============== */
+let eggs = []; // { id, initSec }
+function initEggs(n){
+  eggs = Array.from({length:n}, (_,i)=>({id:i+1, initSec: hmsToSeconds(baseTimeEl.value||"14400") || 14400}));
+}
+function renderEggTable(){
+  const rows = eggs.map(e => `
+    <tr>
+      <td>#${e.id}</td>
+      <td><input data-idx="${e.id-1}" class="eggTime" type="text" value="${secondsToHMS(e.initSec)}" /></td>
+      <td class="right small">${e.initSec.toFixed(1)} s</td>
+    </tr>
+  `).join('');
+  eggTableDiv.innerHTML = `
+    <div class="cols">
+      <div><span class="pill">Up to 11 eggs</span></div>
+      <div></div>
+      <div class="right"><button id="resetTimes" class="btn secondary">Reset from base</button></div>
+    </div>
+    <table>
+      <thead><tr><th>Egg</th><th>Initial time (HH:MM:SS)</th><th></th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  `;
+  document.querySelectorAll('.eggTime').forEach(inp=>{
+    inp.addEventListener('change', e=>{
+      const idx = +e.target.dataset.idx;
+      eggs[idx].initSec = Math.max(0, hmsToSeconds(e.target.value));
+      renderEggTable();
+    });
+  });
+  document.getElementById('resetTimes').onclick = ()=>{
+    eggs.forEach(e => e.initSec = Math.max(0, hmsToSeconds(baseTimeEl.value)||14400));
+    renderEggTable();
+  }
+}
+function updateEquipInfo(){
+  const k = +kiwiEl.value|0, b = +eagleEl.value|0, r = +rhinoEl.value|0, p = +peacockEl.value|0;
+  const total = k + b + r + p;
+  const left = 8 - total;
+  const ok = left >= 0;
+  equipInfoEl.innerHTML = `
+    <span class="pill">Total equips: ${total}/8</span>
+    ${ok ? `<span class="small">(${left} slots left)</span>` :
+           `<span class="small" style="color:var(--bad)">Over by ${-left}. Reduce counts.</span>`}
+  `;
+  simulateBtn.disabled = !ok || eggs.length===0;
+}
+
+/* =============== Simulation Core =============== */
+function simulateOneRun(config, rng){
+  const {
+    eggTimes, numKiwi, numEagle, numRhino, numPeacock,
+    staggerTimers, peacockCoverage, peacockAffectsPeacocks
+  } = config;
+
+  const P_KIWI = 60.0; // s
+  const P_EAG  = 424.0;
+  const P_RHI  = 840.0;
+  const P_PEA  = 600.0;
+
+  const KIWI_DELTA = 25.0;     // seconds
+  const EAG_BASE   = 70.40;    // seconds
+  const EAG_DBL_P  = 0.704;    // probability to double
+  const PEA_ADV    = 60.0;     // seconds to advance other pets
+
+  const n = eggTimes.length;
+  let remaining = eggTimes.slice(); // seconds
+  let t = 0;
+
+  // Build event queues for each pet instance
+  // event: {time, type:'kiwi'|'eagle'|'rhino'|'peacock', period}
+  const events = [];
+  const offset = (period)=> staggerTimers ? rng()*period : period; // first trigger time
+  for (let i=0;i<numKiwi;i++)   events.push({ time: offset(P_KIWI), type:'kiwi',    period:P_KIWI });
+  for (let i=0;i<numEagle;i++)  events.push({ time: offset(P_EAG ), type:'eagle',   period:P_EAG  });
+  for (let i=0;i<numRhino;i++)  events.push({ time: offset(P_RHI ), type:'rhino',   period:P_RHI  });
+  for (let i=0;i<numPeacock;i++)events.push({ time: offset(P_PEA ), type:'peacock', period:P_PEA  });
+
+  const allHatched = () => remaining.every(x => x<=0.0000001);
+
+  let steps = 0, MAX_STEPS = 120000;
+  while (!allHatched()){
+    steps++; if (steps>MAX_STEPS) break;
+
+    // Find next event time
+    let next = Infinity, idx = -1;
+    for (let i=0;i<events.length;i++){
+      if (events[i].time < next) { next = events[i].time; idx = i; }
+    }
+    if (!isFinite(next)) {
+      // No more events; let time run out to max remaining
+      const maxRem = Math.max(...remaining);
+      t += maxRem;
+      remaining = remaining.map(x => Math.max(0, x - maxRem));
+      break;
+    }
+
+    // Natural countdown
+    const dt = Math.max(0, next - t);
+    if (dt>0){
+      for (let i=0;i<n;i++){ remaining[i] = Math.max(0, remaining[i] - dt); }
+      t = next;
+      if (allHatched()) break;
+    }
+
+    const ev = events[idx];
+
+    if (ev.type === 'kiwi'){
+      // largest remaining egg
+      let bestI = -1, bestV = -1;
+      for (let i=0;i<n;i++){ if (remaining[i] > bestV){ bestV = remaining[i]; bestI = i; } }
+      if (bestI>=0 && remaining[bestI] > 0){
+        remaining[bestI] = Math.max(0, remaining[bestI] - KIWI_DELTA);
+      }
+    } else if (ev.type === 'eagle'){
+      const doubled = rng() < EAG_DBL_P;
+      const adv = EAG_BASE * (doubled ? 2.0 : 1.0);
+      for (let i=0;i<n;i++){
+        if (remaining[i] > 0) remaining[i] = Math.max(0, remaining[i] - adv);
+      }
+    } else if (ev.type === 'rhino'){
+      // choose random unhatched egg
+      const alive = [];
+      for (let i=0;i<n;i++) if (remaining[i] > 0) alive.push(i);
+      if (alive.length){
+        const pick = alive[Math.floor(rng()*alive.length)];
+        remaining[pick] = remaining[pick] * 0.5;
+      }
+    } else if (ev.type === 'peacock'){
+      // advance other pets' next triggers by 60s, for coverage% of eligible pets
+      // eligible = all events of type kiwi/eagle/rhino (+peacock if opted)
+      const eligibleTypes = peacockAffectsPeacocks ? new Set(['kiwi','eagle','rhino','peacock']) : new Set(['kiwi','eagle','rhino']);
+      const candidates = [];
+      for (let j=0;j<events.length;j++){
+        if (j===idx) continue; // the peacock that fired shouldn't target itself; other peacocks may be eligible if toggle on
+        const ej = events[j];
+        if (eligibleTypes.has(ej.type)){
+          candidates.push(j);
+        }
+      }
+      if (candidates.length){
+        // number to affect this event
+        const k = Math.max(1, Math.round(peacockCoverage * candidates.length));
+        // partial Fisher-Yates to pick k unique
+        for (let a=0; a<Math.min(k, candidates.length); a++){
+          const r = a + Math.floor(rng() * (candidates.length - a));
+          [candidates[a], candidates[r]] = [candidates[r], candidates[a]];
+          const j = candidates[a];
+          // bring forward next trigger, not earlier than current time 't'
+          events[j].time = Math.max(t, events[j].time - PEA_ADV);
+        }
+      }
+    }
+
+    // schedule next occurrence of the event that just fired
+    events[idx].time += ev.period;
+  }
+
+  return t; // time until last egg hatches
+}
+
+function simulate(config){
+  const runs = config.runs;
+  const out = [];
+  const seedStr = config.seed?.trim();
+  const seed = seedStr && seedStr.length ? strHash(seedStr) : (Math.random()*2**32)|0;
+  const rng = mulberry32(seed);
+  for (let i=0;i<runs;i++){
+    out.push(simulateOneRun(config, rng));
+  }
+  out.sort((a,b)=>a-b);
+  const mean = out.reduce((a,b)=>a+b,0)/out.length;
+  const std = Math.sqrt(out.reduce((a,b)=>a+(b-mean)*(b-mean),0)/out.length);
+  const q = p => out[Math.min(out.length-1, Math.max(0, Math.floor(p*(out.length-1))))];
+  return {
+    seed,
+    runs: out.length,
+    mean, std,
+    min: out[0], max: out[out.length-1],
+    p10: q(0.10), p25: q(0.25), median: q(0.50), p75: q(0.75), p90: q(0.90),
+    samples: out
+  };
+}
+
+/* =============== Wire-up =============== */
+function ensureBounds(){
+  numEggsEl.value = clamp(+numEggsEl.value||1, 1, 11);
+  kiwiEl.value = clamp(+kiwiEl.value||0, 0, 8);
+  eagleEl.value = clamp(+eagleEl.value||0, 0, 8);
+  rhinoEl.value = clamp(+rhinoEl.value||0, 0, 8);
+  peacockEl.value = clamp(+peacockEl.value||0, 0, 8);
+  runsEl.value = clamp(+runsEl.value||100, 1, 5000);
+  peacockCoverageEl.value = clamp(+peacockCoverageEl.value||100, 1, 100);
+}
+numEggsEl.addEventListener('change', ()=>{
+  ensureBounds();
+  initEggs(+numEggsEl.value|0);
+  renderEggTable();
+  updateEquipInfo();
+});
+[kiwiEl, eagleEl, rhinoEl, peacockEl, peacockCoverageEl, peacockAffectsPeacocksEl].forEach(el=> el.addEventListener('change', ()=>{ ensureBounds(); updateEquipInfo(); }));
+
+applyBaseBtn.addEventListener('click', ()=>{
+  eggs.forEach(e => e.initSec = Math.max(0, hmsToSeconds(baseTimeEl.value)||14400));
+  renderEggTable();
+});
+
+simulateBtn.addEventListener('click', ()=>{
+  ensureBounds();
+  const k = +kiwiEl.value|0, b = +eagleEl.value|0, r = +rhinoEl.value|0, p = +peacockEl.value|0;
+  if (k+b+r+p > 8){
+    updateEquipInfo();
+    return;
+  }
+  const eggTimes = eggs.map(e=> Math.max(0, e.initSec));
+  const cfg = {
+    eggTimes,
+    numKiwi: k,
+    numEagle: b,
+    numRhino: r,
+    numPeacock: p,
+    staggerTimers: !!staggerEl.checked,
+    runs: +runsEl.value|0,
+    seed: seedEl.value || '',
+    peacockCoverage: (+peacockCoverageEl.value|0)/100,
+    peacockAffectsPeacocks: !!peacockAffectsPeacocksEl.checked
+  };
+  simulateBtn.disabled = true;
+  simulateBtn.textContent = 'Simulating...';
+  setTimeout(()=>{
+    const res = simulate(cfg);
+    renderResults(cfg, res);
+    simulateBtn.disabled = false;
+    simulateBtn.textContent = 'Run Simulation';
+  }, 10);
+});
+
+function renderResults(cfg, res){
+  resultsDiv.innerHTML = `
+    <div class="statbox">
+      <div class="stat"><div class="k">Runs</div><div class="v">${res.runs}</div></div>
+      <div class="stat"><div class="k">Seed</div><div class="v">${res.seed}</div></div>
+      <div class="stat"><div class="k">Mean (all hatch)</div><div class="v">${secondsToHMS(res.mean)}</div></div>
+      <div class="stat"><div class="k">Std Dev</div><div class="v">${secondsToHMS(res.std)}</div></div>
+      <div class="stat"><div class="k">Median</div><div class="v">${secondsToHMS(res.median)}</div></div>
+      <div class="stat"><div class="k">Range</div><div class="v">${secondsToHMS(res.min)} – ${secondsToHMS(res.max)}</div></div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Percentile</th><th>Time</th><th>Seconds</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>10%</td><td>${secondsToHMS(res.p10)}</td><td>${res.p10.toFixed(1)}</td></tr>
+        <tr><td>25%</td><td>${secondsToHMS(res.p25)}</td><td>${res.p25.toFixed(1)}</td></tr>
+        <tr><td>50% (Median)</td><td>${secondsToHMS(res.median)}</td><td>${res.median.toFixed(1)}</td></tr>
+        <tr><td>75%</td><td>${secondsToHMS(res.p75)}</td><td>${res.p75.toFixed(1)}</td></tr>
+        <tr><td>90%</td><td>${secondsToHMS(res.p90)}</td><td>${res.p90.toFixed(1)}</td></tr>
+      </tbody>
+    </table>
+    <div class="hr"></div>
+    <div class="note">
+      <b>Config:</b>
+      Eggs: <code class="inline">${cfg.eggTimes.length}</code> |
+      Base (per egg): <code class="inline">${secondsToHMS(Math.round(cfg.eggTimes[0]))}</code> (unless edited) |
+      Pets: 🥝 <code class="inline">${cfg.numKiwi}</code>, 🦅 <code class="inline">${cfg.numEagle}</code>, 🦏 <code class="inline">${cfg.numRhino}</code>, 🦚 <code class="inline">${cfg.numPeacock}</code> |
+      Peacock coverage: <code class="inline">${(cfg.peacockCoverage*100).toFixed(0)}%</code> |
+      Peacock affects peacocks: <code class="inline">${cfg.peacockAffectsPeacocks}</code> |
+      Stagger: <code class="inline">${cfg.staggerTimers}</code>
+    </div>
+  `;
+}
+
+/* =============== Boot =============== */
+function boot(){
+  ensureBounds();
+  initEggs(+numEggsEl.value|0);
+  renderEggTable();
+  updateEquipInfo();
+}
+boot();
+</script>
+</body>
+</html>
